@@ -1,8 +1,8 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const express = require('express');
 
-const NUMERO_DO_BOT = '5511974309765'; // COLOQUE AQUI O NUMERO DO CHIP NOVO (55 + DDD + NUMERO)
+const NUMERO_DO_BOT = '5511974309765';
 
 const app = express();
 app.get('/', (req, res) => res.send('Bot RPG Online!'));
@@ -10,19 +10,27 @@ app.listen(process.env.PORT || 3000);
 
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('sessao_bot');
+    const { version } = await fetchLatestBaileysVersion();
+
     const sock = makeWASocket({
+        version,
         auth: state,
         logger: pino({ level: 'silent' }),
+        browser: Browsers.ubuntu('Chrome'),
         printQRInTerminal: false
     });
 
     if (!sock.authState.creds.registered) {
         setTimeout(async () => {
-            const code = await sock.requestPairingCode(NUMERO_DO_BOT);
-            console.log('\n====================================');
-            console.log('SEU CODIGO DE PAREAMENTO:', code);
-            console.log('====================================\n');
-        }, 3000);
+            try {
+                const code = await sock.requestPairingCode(NUMERO_DO_BOT);
+                console.log('\n====================================');
+                console.log('SEU CODIGO DE PAREAMENTO:', code);
+                console.log('====================================\n');
+            } catch (err) {
+                console.log('Erro ao pedir codigo:', err.message);
+            }
+        }, 4000);
     }
 
     sock.ev.on('creds.update', saveCreds);
@@ -38,8 +46,8 @@ async function iniciarBot() {
     });
 
     sock.ev.on('messages.upsert', async ({ messages }) => {
-        const msg = messages[0];
-        if (!msg.message || msg.key.fromMe) return;
+        const msg = messages;
+        if (!msg || !msg.message || msg.key.fromMe) return;
 
         const jid = msg.key.remoteJid;
         const texto = (msg.message.conversation || msg.message.extendedTextMessage?.text || '').trim().toLowerCase();
@@ -55,9 +63,9 @@ async function iniciarBot() {
 
         const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?$/);
         if (matchDado) {
-            const qtd = parseInt(matchDado[1] || '1', 10);
-            const lados = parseInt(matchDado[2], 10);
-            const mod = parseInt(matchDado[3] || '0', 10);
+            const qtd = parseInt(matchDado || '1', 10);
+            const lados = parseInt(matchDado, 10);
+            const mod = parseInt(matchDado || '0', 10);
 
             if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2) {
                 return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados de no máximo 1000 lados.' }, { quoted: msg });
