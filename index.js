@@ -359,7 +359,7 @@ if (texto.startsWith('/') && !texto.includes('')) {
 const res = calcularExpressaoDado(texto.slice(1));
 if (res) {
 if (res.erro) return await sock.sendMessage(jid, { text: res.erro }, { quoted: msg });
-await sock.sendMessage(jid, { text: 🎲 *Resultado:* ${res.total}\n📊 *Detalhes:* [${res.rolagens.join(', ')}]${res.extras}${res.avisoCritico} }, { quoted: msg });
+await sock.sendMessage(jid, { text: 🎲 *Resultado:* ${res.total}\n📊 *Detalhes:* [${res.rolagens.join(',')}]${res.extras}${res.avisoCritico} }, { quoted: msg });
 }
 }
 } catch (erro) {
