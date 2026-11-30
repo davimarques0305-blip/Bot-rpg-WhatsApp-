@@ -10,6 +10,7 @@ let statusBot = 'Aguardando QR Code...';
 // TROQUE PELO SEU NUMERO PESSOAL (MESTRE) PARA RECEBER AS ROLAGENS SECRETAS DO /gm
 const NUMERO_DO_MESTRE = '5511941837274@s.whatsapp.net';
 
+// Memória da sessão por grupo
 const iniciativasSalvas = {};
 const hpsSalvos = {};
 const statusSalvos = {};
@@ -63,6 +64,7 @@ function calcularExpressaoDado(expr) {
     if (mult !== 1) extras += ` x${mult}`;
     if (modDepois !== 0) extras += ` ${modDepois > 0 ? '+' + modDepois : modDepois}`;
 
+    // Aviso de Crítico ou Falha Crítica no d20
     let avisoCritico = '';
     if (lados === 20) {
         if (rolagens.includes(20)) avisoCritico = '\n🔥 *ACERTO CRÍTICO! (20 Natural)* 🔥';
@@ -119,6 +121,7 @@ async function iniciarBot() {
                 const texto = textoOriginal.toLowerCase();
                 if (!texto) continue;
 
+                // 1. MENU COMPLETO
                 if (texto === '/menucompleto' || texto === '/menu') {
                     const menu = `🎲 *MENU COMPLETO - BOT RPG* 🎲\n\n` +
                                  `*📊 DADOS & TESTES*\n` +
@@ -143,6 +146,8 @@ async function iniciarBot() {
                                  `💬 */rp [Nome] Fala* - Formata fala de personagem`;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
+
+                // 2. INICIATIVA DOS JOGADORES
                 if (texto === '/iniciativa') {
                     if (iniciativasSalvas[jid] && iniciativasSalvas[jid].length > 0) {
                         return await sock.sendMessage(jid, {
@@ -163,6 +168,7 @@ async function iniciarBot() {
                     await sock.sendMessage(jid, { text: `⚔️ *ORDEM DE INICIATIVA (1d20)* ⚔️\n\n${lista}` }, { quoted: msg });
                 }
 
+                // 3. ADICIONAR INIMIGO NA INICIATIVA (/addiniciativa Boss +3)
                 if (texto.startsWith('/addiniciativa ')) {
                     const args = textoOriginal.slice(15).trim();
                     const matchIni = args.match(/^(.+?)(?:\s*([+-]\d+))?$/);
@@ -196,117 +202,3 @@ async function iniciarBot() {
 
                 if (texto === '/resetariniciativas') {
                     iniciativasSalvas[jid] = [];
-                    await sock.sendMessage(jid, { text: '🔄 *Iniciativas zeradas!*' }, { quoted: msg });
-                }
-
-                if (texto.startsWith('/vantagem') || texto.startsWith('/desvantagem')) {
-                    const isVantagem = texto.startsWith('/vantagem');
-                    const modMatch = texto.match(/([+-]\d+)$/);
-                    const mod = parseInt(modMatch ? modMatch.at(1) : '0', 10);
-
-                    const d1 = Math.floor(Math.random() * 20) + 1;
-                    const d2 = Math.floor(Math.random() * 20) + 1;
-                    const escolhido = isVantagem ? Math.max(d1, d2) : Math.min(d1, d2);
-                    const total = escolhido + mod;
-                    const modTxt = mod !== 0 ? ` ${mod > 0 ? '+' + mod : mod}` : '';
-
-                    const titulo = isVantagem ? '🍀 *VANTAGEM*' : '🥀 *DESVANTAGEM*';
-                    await sock.sendMessage(jid, {
-                        text: `${titulo}\n🎲 *Resultado:* ${total}\n📊 *Dados:* [${d1}, ${d2}] -> *${escolhido}*${modTxt}`
-                    }, { quoted: msg });
-                }
-
-                if (texto.startsWith('/hp ')) {
-                    const args = textoOriginal.slice(4).trim();
-                    if (!hpsSalvos[jid]) hpsSalvos[jid] = {};
-
-                    const matchSet = args.match(/^(.+?)\s+(\d+)\/(\d+)$/);
-                    if (matchSet) {
-                        const nome = matchSet.at(1).trim();
-                        const atual = parseInt(matchSet.at(2), 10);
-                        const max = parseInt(matchSet.at(3), 10);
-                        hpsSalvos[jid][nome.toLowerCase()] = { nome, atual, max };
-                        return await sock.sendMessage(jid, { text: `❤️ *${nome}:* ${atual}/${max} HP registrado!` }, { quoted: msg });
-                    }
-
-                    const matchMod = args.match(/^(.+?)\s+([+-]\d+)$/);
-                    if (matchMod) {
-                        const nomeBusca = matchMod.at(1).trim().toLowerCase();
-                        const delta = parseInt(matchMod.at(2), 10);
-                        const ficha = hpsSalvos[jid][nomeBusca];
-
-                        if (!ficha) {
-                            return await sock.sendMessage(jid, { text: '❌ Personagem não encontrado. Cadastre primeiro com */hp Nome 50/50*.' }, { quoted: msg });
-                        }
-
-                        ficha.atual = Math.max(0, Math.min(ficha.max, ficha.atual + delta));
-                        const emoji = delta < 0 ? '💔' : '💚';
-                        const alerta = ficha.atual === 0 ? ' 💀 *(CAÍDO!)*' : '';
-                        return await sock.sendMessage(jid, {
-                            text: `${emoji} *${ficha.nome}:* ${ficha.atual}/${ficha.max} HP (${delta > 0 ? '+' + delta : delta})${alerta}`
-                        }, { quoted: msg });
-                    }
-
-                    await sock.sendMessage(jid, { text: '❌ Use */hp Nome 50/50* para definir ou */hp Nome -10* para dano/cura.' }, { quoted: msg });
-                }
-
-                if (texto === '/mostrarhp') {
-                    const listaHp = hpsSalvos[jid] ? Object.values(hpsSalvos[jid]) : [];
-                    if (listaHp.length === 0) {
-                        return await sock.sendMessage(jid, { text: '📭 Nenhum HP cadastrado. Use */hp Nome 50/50*.' }, { quoted: msg });
-                    }
-                    const textoHp = listaHp.map(f => `❤️ *${f.nome}:* ${f.atual}/${f.max} HP${f.atual === 0 ? ' 💀' : ''}`).join('\n');
-                    await sock.sendMessage(jid, { text: `📊 *PONTOS DE VIDA* 📊\n\n${textoHp}` }, { quoted: msg });
-                }
-
-                if (texto.startsWith('/status ')) {
-                    const args = textoOriginal.slice(8).trim();
-                    const partes = args.split(/\s+/);
-                    if (partes.length < 2) {
-                        return await sock.sendMessage(jid, { text: '❌ Use: */status Nome Condição*' }, { quoted: msg });
-                    }
-                    let nome, condicao;
-                    if (partes.length >= 3 && partes.at(1).length === 1) {
-                        nome = `${partes.at(0)} ${partes.at(1)}`;
-                        condicao = partes.slice(2).join(' ');
-                    } else {
-                        nome = partes.at(0);
-                        condicao = partes.slice(1).join(' ');
-                    }
-
-                    if (!statusSalvos[jid]) statusSalvos[jid] = {};
-                    if (!statusSalvos[jid][nome]) statusSalvos[jid][nome] = [];
-                    statusSalvos[jid][nome].push(condicao);
-
-                    await sock.sendMessage(jid, { text: `🧪 *${nome}* agora está: _${condicao}_` }, { quoted: msg });
-                }
-
-                if (texto === '/mostrarstatus') {
-                    const mapa = statusSalvos[jid] || {};
-                    const chaves = Object.keys(mapa).filter(k => mapa[k].length > 0);
-                    if (chaves.length === 0) {
-                        return await sock.sendMessage(jid, { text: '✨ Nenhuma condição ativa no momento!' }, { quoted: msg });
-                    }
-                    const lista = chaves.map(nome => `• *${nome}:* ${mapa[nome].join(', ')}`).join('\n');
-                    await sock.sendMessage(jid, { text: `🧪 *CONDIÇÕES ATIVAS* 🧪\n\n${lista}` }, { quoted: msg });
-                }
-
-                if (texto.startsWith('/limparstatus ')) {
-                    const nome = textoOriginal.slice(14).trim();
-                    if (statusSalvos[jid]) {
-                        delete statusSalvos[jid][nome];
-                    }
-                    await sock.sendMessage(jid, { text: `🧹 Condições de *${nome}* removidas!` }, { quoted: msg });
-                }
-
-                if (texto === '/npc') {
-                    const nomes = ['Aldric', 'Lyra', 'Garrick', 'Mira', 'Thoren', 'Elena', 'Kael', 'Vespera', 'Bram', 'Isolde'];
-                    const racas = ['Humano', 'Elfo', 'Anão', 'Meio-Orc', 'Halfling', 'Tiefling', 'Gnomo'];
-                    const profissoes = ['Ferreiro', 'Taverneiro', 'Mercador viajante', 'Guarda da cidade', 'Bardo aposentado', 'Alquimista', 'Caçador de recompensas', 'Curandeiro'];
-                    const tracos = ['Fala sussurrando e olha pros lados', 'Sempre mastigando uma raiz amarga', 'Tem uma cicatriz recente no rosto', 'Extremamente desconfiado de estranhos', 'Ri alto de qualquer piada sem graça', 'Coleciona moedas antigas', 'Tem um tique nervoso no olho esquerdo'];
-
-                    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-                    const npcTexto = `🧙‍♂️ *NPC GERADO* 🧙‍♂️\n\n` +
-                                     `👤 *Nome:* ${pick(nomes)}\n` +
-                                     `🧬 *Raça:* ${pick(racas)}\n` +
-                                     `⚒️ *Ocupação:* ${pick(profissoes)}\n` +
