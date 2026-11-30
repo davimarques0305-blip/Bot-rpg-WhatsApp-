@@ -8,7 +8,7 @@ let qrAtual = null;
 let statusBot = 'Aguardando QR Code...';
 
 // TROQUE PELO SEU NUMERO PESSOAL (MESTRE) PARA RECEBER OS /gm
-const NUMERO_DO_MESTRE = '5511999999999@s.whatsapp.net';
+const NUMERO_DO_MESTRE = '5511941837274@s.whatsapp.net';
 
 const iniciativasSalvas = {};
 const hpsSalvos = {};
