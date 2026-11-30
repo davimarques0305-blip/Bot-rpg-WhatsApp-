@@ -146,8 +146,9 @@ async function iniciarBot() {
                                  `📜 */mostrarstatus* - Lista condições ativas\n` +
                                  `🧹 */limparstatus Davi A* - Remove condições do alvo\n\n` +
                                  `*🧙‍♂️ MESTRE & INTERPRETAÇÃO*\n` +
-                                 `🎭 */npc* - Gera um NPC detalhado na hora\n` +
-                                 `🗣️ */falarnpc Oi!* - Conversa com o NPC criado\n` +
+                                  `🎭 */npc* - Gera um NPC detalhado na hora\n` +
+                                 `✏️ */setnpc Profissão* - Altera ocupação (ou Nome | Profissão)\n` +
+                                 `🗣️ */falarnpc Oi!* - Conversa com o NPC usando IA\n` +
                                  `💬 */rp [Nome] Fala* - Formata fala de personagem`;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
