@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const express = require('express');
 const QRCode = require('qrcode');
@@ -38,13 +38,18 @@ function extrairTexto(message) {
 async function iniciarBot() {
     const { state, saveCreds } = await useMultiFileAuthState('sessao_bot');
     const { version } = await fetchLatestBaileysVersion();
+    const logger = pino({ level: 'silent' });
 
     const sock = makeWASocket({
         version,
-        auth: state,
-        logger: pino({ level: 'silent' }),
+        auth: {
+            creds: state.creds,
+            keys: makeCacheableSignalKeyStore(state.keys, logger)
+        },
+        logger,
         browser: Browsers.ubuntu('Chrome'),
-        syncFullHistory: false
+        syncFullHistory: false,
+        markOnlineOnConnect: true
     });
 
     sock.ev.on('creds.update', saveCreds);
@@ -57,9 +62,9 @@ async function iniciarBot() {
         }
         if (connection === 'close') {
             qrAtual = null;
-            statusBot = 'Desconectado, reconectando...';
+            statusBot = 'Reconectando...';
             const reconectar = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            if (reconectar) iniciarBot();
+            if (reconectar) setTimeout(iniciarBot, 3000);
         } else if (connection === 'open') {
             qrAtual = null;
             statusBot = 'Conectado!';
@@ -67,49 +72,50 @@ async function iniciarBot() {
         }
     });
 
-    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    sock.ev.on('messages.upsert', async ({ messages }) => {
         for (const msg of messages) {
-            if (!msg.message || msg.key.fromMe) continue;
+            try {
+                if (!msg.message || msg.key.fromMe) continue;
 
-            const jid = msg.key.remoteJid;
-            const textoOriginal = extrairTexto(msg.message).trim();
-            const texto = textoOriginal.toLowerCase();
+                const jid = msg.key.remoteJid;
+                const texto = extrairTexto(msg.message).trim().toLowerCase();
+                if (!texto) continue;
 
-            if (!texto) continue;
-            console.log(`Mensagem recebida de ${jid}: ${texto}`);
-
-            if (texto === '/menucompleto' || texto === '/menu') {
-                const menu = `🎲 *MENU COMPLETO - BOT RPG* 🎲\n\n` +
-                             `📌 */menucompleto* - Mostra esta lista\n` +
-                             `🎲 */2d20+2* - Rola 2 dados de 20 lados e soma 2\n` +
-                             `🎲 */d100* - Rola 1 dado de 100 lados\n` +
-                             `🎲 */3d6-1* - Rola 3 dados de 6 lados e subtrai 1`;
-                await sock.sendMessage(jid, { text: menu }, { quoted: msg });
-            }
-
-            const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?$/);
-            if (matchDado) {
-                const qtd = parseInt(matchDado.at(1) || '1', 10);
-                const lados = parseInt(matchDado.at(2), 10);
-                const mod = parseInt(matchDado.at(3) || '0', 10);
-
-                if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2) {
-                    return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados de no máximo 1000 lados.' }, { quoted: msg });
+                if (texto === '/menucompleto' || texto === '/menu') {
+                    const menu = `🎲 *MENU COMPLETO - BOT RPG* 🎲\n\n` +
+                                 `📌 */menucompleto* - Mostra esta lista\n` +
+                                 `🎲 */2d20+2* - Rola 2 dados de 20 lados e soma 2\n` +
+                                 `🎲 */d100* - Rola 1 dado de 100 lados\n` +
+                                 `🎲 */3d6-1* - Rola 3 dados de 6 lados e subtrai 1`;
+                    await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
 
-                let rolagens = [];
-                let soma = 0;
-                for (let i = 0; i < qtd; i++) {
-                    const valor = Math.floor(Math.random() * lados) + 1;
-                    rolagens.push(valor);
-                    soma += valor;
-                }
+                const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?$/);
+                if (matchDado) {
+                    const qtd = parseInt(matchDado.at(1) || '1', 10);
+                    const lados = parseInt(matchDado.at(2), 10);
+                    const mod = parseInt(matchDado.at(3) || '0', 10);
 
-                const total = soma + mod;
-                const modTexto = mod !== 0 ? ` ${mod > 0 ? '+' + mod : mod}` : '';
-                const resposta = `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${modTexto}`;
-                
-                await sock.sendMessage(jid, { text: resposta }, { quoted: msg });
+                    if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2) {
+                        return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados de no máximo 1000 lados.' }, { quoted: msg });
+                    }
+
+                    let rolagens = [];
+                    let soma = 0;
+                    for (let i = 0; i < qtd; i++) {
+                        const valor = Math.floor(Math.random() * lados) + 1;
+                        rolagens.push(valor);
+                        soma += valor;
+                    }
+
+                    const total = soma + mod;
+                    const modTexto = mod !== 0 ? ` ${mod > 0 ? '+' + mod : mod}` : '';
+                    const resposta = `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${modTexto}`;
+                    
+                    await sock.sendMessage(jid, { text: resposta }, { quoted: msg });
+                }
+            } catch (erro) {
+                console.log('Erro ignorado na mensagem:', erro.message);
             }
         }
     });
