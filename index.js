@@ -6,7 +6,13 @@ const QRCode = require('qrcode');
 const app = express();
 let qrAtual = null;
 let statusBot = 'Aguardando QR Code...';
+
+// TROQUE PELO SEU NUMERO PESSOAL (MESTRE) PARA RECEBER AS ROLAGENS SECRETAS DO /gm
+const NUMERO_DO_MESTRE = '5511999999999@s.whatsapp.net';
+
 const iniciativasSalvas = {};
+const hpsSalvos = {};
+const statusSalvos = {};
 
 app.get('/', async (req, res) => {
     if (statusBot === 'Conectado!') {
@@ -27,6 +33,43 @@ function extrairTexto(message) {
     if (message.viewOnceMessage) return extrairTexto(message.viewOnceMessage.message);
     if (message.viewOnceMessageV2) return extrairTexto(message.viewOnceMessageV2.message);
     return message.conversation || message.extendedTextMessage?.text || '';
+}
+
+function calcularExpressaoDado(expr) {
+    const match = expr.trim().toLowerCase().match(/^(\d*)d(\d+)([+-]\d+)?(?:[x*](\d+))?([+-]\d+)?$/);
+    if (!match) return null;
+
+    const qtd = parseInt(match.at(1) || '1', 10);
+    const lados = parseInt(match.at(2), 10);
+    const modAntes = parseInt(match.at(3) || '0', 10);
+    const mult = parseInt(match.at(4) || '1', 10);
+    const modDepois = parseInt(match.at(5) || '0', 10);
+
+    if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2 || mult > 100 || mult < 1) {
+        return { erro: '❌ Limite: até 50 dados, 1000 lados e multiplicador até 100x.' };
+    }
+
+    let rolagens = [];
+    let soma = 0;
+    for (let i = 0; i < qtd; i++) {
+        const valor = Math.floor(Math.random() * lados) + 1;
+        rolagens.push(valor);
+        soma += valor;
+    }
+
+    const total = ((soma + modAntes) * mult) + modDepois;
+    let extras = '';
+    if (modAntes !== 0) extras += ` ${modAntes > 0 ? '+' + modAntes : modAntes}`;
+    if (mult !== 1) extras += ` x${mult}`;
+    if (modDepois !== 0) extras += ` ${modDepois > 0 ? '+' + modDepois : modDepois}`;
+
+    let avisoCritico = '';
+    if (lados === 20) {
+        if (rolagens.includes(20)) avisoCritico = '\n🔥 *ACERTO CRÍTICO! (20 Natural)* 🔥';
+        else if (rolagens.includes(1)) avisoCritico = '\n💀 *FALHA CRÍTICA! (1 Natural)* 💀';
+    }
+
+    return { total, rolagens, extras, avisoCritico };
 }
 
 async function iniciarBot() {
@@ -72,95 +115,31 @@ async function iniciarBot() {
                 if (!msg.message || msg.key.fromMe) continue;
 
                 const jid = msg.key.remoteJid;
-                const texto = extrairTexto(msg.message).trim().toLowerCase();
+                const textoOriginal = extrairTexto(msg.message).trim();
+                const texto = textoOriginal.toLowerCase();
                 if (!texto) continue;
 
                 if (texto === '/menucompleto' || texto === '/menu') {
                     const menu = `🎲 *MENU COMPLETO - BOT RPG* 🎲\n\n` +
-                                 `📌 */menucompleto* - Mostra esta lista\n` +
-                                 `⚔️ */iniciativa* - Rola 1d20 para os jogadores e salva\n` +
-                                 `📋 */mostrariniciativas* - Mostra a iniciativa salva\n` +
-                                 `🔄 */resetariniciativas* - Zera para rolar de novo\n` +
-                                 `🎲 */2d20+2* - Rola 2 dados de 20 e soma 2\n` +
-                                 `✖️ */2d20x3* - Rola 2 dados de 20 e multiplica por 3\n` +
-                                 `💥 */2d20+2x3* - Soma 2 e multiplica por 3`;
+                                 `*📊 DADOS & TESTES*\n` +
+                                 `🎲 */2d20+2* ou */2d20x3* - Rola dados (com crítico auto)\n` +
+                                 `🍀 */vantagem +2* - Rola 2d20 e pega o maior\n` +
+                                 `🥀 */desvantagem -1* - Rola 2d20 e pega o menor\n` +
+                                 `🕵️ */gm 1d20+5* - Rola secreto no privado do Mestre\n\n` +
+                                 `*⚔️ COMBATE & TURNOS*\n` +
+                                 `⚡ */iniciativa* - Rola 1d20 pros jogadores e ordena\n` +
+                                 `👹 */addiniciativa Boss +3* - Adiciona inimigo na ordem\n` +
+                                 `📋 */mostrariniciativas* - Mostra a lista de turnos\n` +
+                                 `🔄 */resetariniciativas* - Zera as iniciativas\n\n` +
+                                 `*❤️ VIDA & CONDIÇÕES*\n` +
+                                 `❤️ */hp Davi A 40/50* - Define vida atual e máxima\n` +
+                                 `💔 */hp Davi A -12* - Desconta dano (ou +10 cura)\n` +
+                                 `📊 */mostrarhp* - Mostra a vida de todos\n` +
+                                 `🧪 */status Davi A Envenenado (3t)* - Marca condição\n` +
+                                 `📜 */mostrarstatus* - Lista condições ativas\n` +
+                                 `🧹 */limparstatus Davi A* - Remove condições do alvo\n\n` +
+                                 `*🧙‍♂️ MESTRE & INTERPRETAÇÃO*\n` +
+                                 `🎭 */npc* - Gera um NPC aleatório na hora\n` +
+                                 `💬 */rp [Nome] Fala* - Formata fala de personagem`;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
-
-                if (texto === '/iniciativa') {
-                    if (iniciativasSalvas[jid] && iniciativasSalvas[jid].length > 0) {
-                        return await sock.sendMessage(jid, {
-                            text: '⚠️ Já existe uma iniciativa rolando! Use */mostrariniciativas* para ver ou */resetariniciativas* para zerar.'
-                        }, { quoted: msg });
-                    }
-
-                    const jogadores = ['Davi A', 'Davi L', 'Davi M', 'João', 'Vitor'];
-                    const resultados = jogadores.map(nome => ({
-                        nome,
-                        valor: Math.floor(Math.random() * 20) + 1
-                    }));
-
-                    resultados.sort((a, b) => b.valor - a.valor);
-                    iniciativasSalvas[jid] = resultados;
-
-                    const lista = resultados.map((item, i) => `${i + 1}º *${item.nome}:* ${item.valor}`).join('\n');
-                    await sock.sendMessage(jid, { text: `⚔️ *ORDEM DE INICIATIVA (1d20)* ⚔️\n\n${lista}` }, { quoted: msg });
-                }
-
-                if (texto === '/mostrariniciativas') {
-                    const listaAtual = iniciativasSalvas[jid];
-                    if (!listaAtual || listaAtual.length === 0) {
-                        return await sock.sendMessage(jid, {
-                            text: '📭 Nenhuma iniciativa ativa. Use */iniciativa* para rolar!'
-                        }, { quoted: msg });
-                    }
-
-                    const lista = listaAtual.map((item, i) => `${i + 1}º *${item.nome}:* ${item.valor}`).join('\n');
-                    await sock.sendMessage(jid, { text: `📋 *INICIATIVA ATUAL* 📋\n\n${lista}` }, { quoted: msg });
-                }
-
-                if (texto === '/resetariniciativas') {
-                    iniciativasSalvas[jid] = [];
-                    await sock.sendMessage(jid, {
-                        text: '🔄 *Iniciativas zeradas!* Pode usar */iniciativa* novamente.'
-                    }, { quoted: msg });
-                }
-
-                const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?(?:[x*](\d+))?([+-]\d+)?$/);
-                if (matchDado) {
-                    const qtd = parseInt(matchDado.at(1) || '1', 10);
-                    const lados = parseInt(matchDado.at(2), 10);
-                    const modAntes = parseInt(matchDado.at(3) || '0', 10);
-                    const mult = parseInt(matchDado.at(4) || '1', 10);
-                    const modDepois = parseInt(matchDado.at(5) || '0', 10);
-
-                    if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2 || mult > 100 || mult < 1) {
-                        return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados, 1000 lados e multiplicador até 100x.' }, { quoted: msg });
-                    }
-
-                    let rolagens = [];
-                    let soma = 0;
-                    for (let i = 0; i < qtd; i++) {
-                        const valor = Math.floor(Math.random() * lados) + 1;
-                        rolagens.push(valor);
-                        soma += valor;
-                    }
-
-                    const total = ((soma + modAntes) * mult) + modDepois;
-                    let extras = '';
-                    if (modAntes !== 0) extras += ` ${modAntes > 0 ? '+' + modAntes : modAntes}`;
-                    if (mult !== 1) extras += ` x${mult}`;
-                    if (modDepois !== 0) extras += ` ${modDepois > 0 ? '+' + modDepois : modDepois}`;
-
-                    await sock.sendMessage(jid, {
-                        text: `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${extras}`
-                    }, { quoted: msg });
-                }
-            } catch (erro) {
-                console.log('Erro ignorado:', erro.message);
-            }
-        }
-    });
-}
-
-iniciarBot();
