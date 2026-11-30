@@ -151,6 +151,7 @@ async function iniciarBot() {
                                  `✏️ */setnpc Profissão* - Altera ocupação (ou Nome | Profissão)\n` +
                                  `🗣️ */falarnpc Oi!* - Conversa com o NPC usando IA\n` +
                                  `💬 */rp [Nome] Fala* - Formata fala de personagem`;
+                                 `🧠 */persnpc Texto* - Muda a personalidade do NPC
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
 
@@ -453,6 +454,26 @@ Regras:
 
                     await sock.sendMessage(jid, {
                         text: `✏️ *NPC ATUALIZADO!* ✏️\n👤 *Nome:* ${npc.nome}\n🧬 *Raça:* ${npc.raca}\n⚒️ *Ocupação:* ${npc.profissao}\n🧠 *Personalidade:* _${npc.perfil.desc}_`
+                    }, { quoted: msg });
+                }
+                if (texto.startsWith('/persnpc ')) {
+                    const npc = npcAtivo[jid];
+                    if (!npc) {
+                        return await sock.sendMessage(jid, { text: '❌ Nenhum NPC ativo na cena. Use */npc* primeiro!' }, { quoted: msg });
+                    }
+
+                    const novaPers = textoOriginal.slice(9).trim();
+                    if (!novaPers) {
+                        return await sock.sendMessage(jid, { text: '❌ Use: */persnpc Nova personalidade*' }, { quoted: msg });
+                    }
+
+                    npc.perfil = { tipo: 'custom', desc: novaPers };
+                    npc.historico = [];
+
+                    await sock.sendMessage(jid, {
+                        text: `🧠 *PERSONALIDADE ATUALIZADA!* 🧠\n\n` +
+                              `👤 *NPC:* ${npc.nome} (${npc.profissao})\n` +
+                              `🎭 *Nova Personalidade:* _${npc.perfil.desc}_`
                     }, { quoted: msg });
                 }
 
