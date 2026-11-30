@@ -385,7 +385,7 @@ Regras:
                                         try {
                         const dados = await new Promise((resolve, reject) => {
                             const bodyData = JSON.stringify({
-                                model: 'meta-llama/llama-3.3-70b-instruct:free',
+                                model: 'openrouter/free',
                                 messages: mensagensChat,
                                 max_tokens: 250,
                                 temperature: 0.8
