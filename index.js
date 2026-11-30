@@ -6,6 +6,7 @@ const QRCode = require('qrcode');
 const app = express();
 let qrAtual = null;
 let statusBot = 'Aguardando QR Code...';
+const iniciativasSalvas = {};
 
 app.get('/', async (req, res) => {
     if (statusBot === 'Conectado!') {
@@ -15,14 +16,7 @@ app.get('/', async (req, res) => {
         return res.send('<meta http-equiv="refresh" content="3"><h2 style="font-family:sans-serif;text-align:center;margin-top:50px;">⏳ Gerando QR Code, aguarde...</h2>');
     }
     const img = await QRCode.toDataURL(qrAtual);
-    res.send(`
-        <meta http-equiv="refresh" content="15">
-        <div style="text-align:center;font-family:sans-serif;margin-top:30px;">
-            <h2>Escaneie no WhatsApp Business</h2>
-            <img src="${img}" style="width:300px;height:300px;" />
-            <p>A página atualiza sozinha a cada 15 segundos.</p>
-        </div>
-    `);
+    res.send(`<meta http-equiv="refresh" content="15"><div style="text-align:center;font-family:sans-serif;margin-top:30px;"><h2>Escaneie no WhatsApp Business</h2><img src="${img}" style="width:300px;height:300px;" /><p>Atualiza a cada 15s.</p></div>`);
 });
 
 app.listen(process.env.PORT || 3000);
@@ -84,14 +78,54 @@ async function iniciarBot() {
                 if (texto === '/menucompleto' || texto === '/menu') {
                     const menu = `🎲 *MENU COMPLETO - BOT RPG* 🎲\n\n` +
                                  `📌 */menucompleto* - Mostra esta lista\n` +
-                                 `🎲 */2d20+2* - Rola 2 dados de 20 lados e soma 2\n` +
-                                 `✖️ */2d20x3* - Rola 2 dados de 20 lados e multiplica por 3\n` +
-                                 `💥 */2d20+2x3* - Soma 2 e multiplica por 3\n` +
-                                 `🎲 */d100* - Rola 1 dado de 100 lados`;
+                                 `⚔️ */iniciativa* - Rola 1d20 para os jogadores e salva\n` +
+                                 `📋 */mostrariniciativas* - Mostra a iniciativa salva\n` +
+                                 `🔄 */resetariniciativas* - Zera para rolar de novo\n` +
+                                 `🎲 */2d20+2* - Rola 2 dados de 20 e soma 2\n` +
+                                 `✖️ */2d20x3* - Rola 2 dados de 20 e multiplica por 3\n` +
+                                 `💥 */2d20+2x3* - Soma 2 e multiplica por 3`;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
 
-                // Aceita /2d20x3, /2d20*3, /2d20+2x3 ou /2d20x3+2
+                if (texto === '/iniciativa') {
+                    if (iniciativasSalvas[jid] && iniciativasSalvas[jid].length > 0) {
+                        return await sock.sendMessage(jid, {
+                            text: '⚠️ Já existe uma iniciativa rolando! Use */mostrariniciativas* para ver ou */resetariniciativas* para zerar.'
+                        }, { quoted: msg });
+                    }
+
+                    const jogadores = ['Davi A', 'Davi L', 'Davi M', 'João', 'Vitor'];
+                    const resultados = jogadores.map(nome => ({
+                        nome,
+                        valor: Math.floor(Math.random() * 20) + 1
+                    }));
+
+                    resultados.sort((a, b) => b.valor - a.valor);
+                    iniciativasSalvas[jid] = resultados;
+
+                    const lista = resultados.map((item, i) => `${i + 1}º *${item.nome}:* ${item.valor}`).join('\n');
+                    await sock.sendMessage(jid, { text: `⚔️ *ORDEM DE INICIATIVA (1d20)* ⚔️\n\n${lista}` }, { quoted: msg });
+                }
+
+                if (texto === '/mostrariniciativas') {
+                    const listaAtual = iniciativasSalvas[jid];
+                    if (!listaAtual || listaAtual.length === 0) {
+                        return await sock.sendMessage(jid, {
+                            text: '📭 Nenhuma iniciativa ativa. Use */iniciativa* para rolar!'
+                        }, { quoted: msg });
+                    }
+
+                    const lista = listaAtual.map((item, i) => `${i + 1}º *${item.nome}:* ${item.valor}`).join('\n');
+                    await sock.sendMessage(jid, { text: `📋 *INICIATIVA ATUAL* 📋\n\n${lista}` }, { quoted: msg });
+                }
+
+                if (texto === '/resetariniciativas') {
+                    iniciativasSalvas[jid] = [];
+                    await sock.sendMessage(jid, {
+                        text: '🔄 *Iniciativas zeradas!* Pode usar */iniciativa* novamente.'
+                    }, { quoted: msg });
+                }
+
                 const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?(?:[x*](\d+))?([+-]\d+)?$/);
                 if (matchDado) {
                     const qtd = parseInt(matchDado.at(1) || '1', 10);
@@ -113,18 +147,17 @@ async function iniciarBot() {
                     }
 
                     const total = ((soma + modAntes) * mult) + modDepois;
-                    
-                    let detalheExtras = '';
-                    if (modAntes !== 0) detalheExtras += ` ${modAntes > 0 ? '+' + modAntes : modAntes}`;
-                    if (mult !== 1) detalheExtras += ` x${mult}`;
-                    if (modDepois !== 0) detalheExtras += ` ${modDepois > 0 ? '+' + modDepois : modDepois}`;
+                    let extras = '';
+                    if (modAntes !== 0) extras += ` ${modAntes > 0 ? '+' + modAntes : modAntes}`;
+                    if (mult !== 1) extras += ` x${mult}`;
+                    if (modDepois !== 0) extras += ` ${modDepois > 0 ? '+' + modDepois : modDepois}`;
 
-                    const resposta = `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${detalheExtras}`;
-                    
-                    await sock.sendMessage(jid, { text: resposta }, { quoted: msg });
+                    await sock.sendMessage(jid, {
+                        text: `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${extras}`
+                    }, { quoted: msg });
                 }
             } catch (erro) {
-                console.log('Erro ignorado na mensagem:', erro.message);
+                console.log('Erro ignorado:', erro.message);
             }
         }
     });
