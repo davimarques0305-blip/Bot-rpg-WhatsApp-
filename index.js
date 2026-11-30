@@ -8,11 +8,12 @@ let qrAtual = null;
 let statusBot = 'Aguardando QR Code...';
 
 // TROQUE PELO SEU NUMERO PESSOAL (MESTRE) PARA RECEBER OS /gm
-const NUMERO_DO_MESTRE = '5511999999999@s.whatsapp.net';
+const NUMERO_DO_MESTRE = '5511941837274@s.whatsapp.net';
 
 const iniciativasSalvas = {};
 const hpsSalvos = {};
 const statusSalvos = {};
+const npcAtivo = {};
 
 app.get('/', async (req, res) => {
     if (statusBot === 'Conectado!') {
@@ -303,13 +304,99 @@ async function iniciarBot() {
                     await sock.sendMessage(jid, { text: `🧹 Condições de *${nome}* removidas!` }, { quoted: msg });
                 }
 
-                if (texto === '/npc') {
+                                if (texto === '/npc') {
                     const nomes = [
                         'Aldric', 'Lyra', 'Garrick', 'Mira', 'Thoren', 'Elena', 'Kael', 'Vespera', 'Bram', 'Isolde',
                         'Dorian', 'Selene', 'Roderick', 'Freya', 'Cassian', 'Nyx', 'Gideon', 'Astrid', 'Lucien', 'Rowena',
                         'Corvus', 'Sylphie', 'Magnus', 'Evelyn', 'Orin', 'Talia', 'Cedric', 'Morgana', 'Fenrir', 'Clara',
                         'Balthazar', 'Aria', 'Vane', 'Seraphina', 'Draven', 'Helena', 'Torin', 'Ophelia', 'Silas', 'Zara'
                     ];
+                    const racas = ['Humano', 'Elfo', 'Anão', 'Meio-Orc', 'Halfling', 'Tiefling', 'Gnomo', 'Meio-Elfo', 'Draconato'];
+                    const profissoes = [
+                        'Ferreiro veterano', 'Taverneiro fofoqueiro', 'Mercador de relíquias', 'Guarda da cidade',
+                        'Bardo aposentado', 'Alquimista excêntrico', 'Caçador de recompensas', 'Curandeiro de beco',
+                        'Cartógrafo viajante', 'Escriba da guilda', 'Contrabandista discreto', 'Coveiro filosófico'
+                    ];
+                    const perfis = [
+                        { tipo: 'desconfiado', desc: 'Extremamente desconfiado, fala baixo olhando por cima do ombro e nunca revela o que sabe de graça.' },
+                        { tipo: 'barulhento', desc: 'Expansivo e barulhento, ri de qualquer desgraça e trata estranhos como velhos amigos de infância.' },
+                        { tipo: 'frio', desc: 'Frio, calculista e excessivamente educado; mede cada palavra como se estivesse fechando um contrato.' },
+                        { tipo: 'paranoico', desc: 'Paranoico e supersticioso, bate na madeira a cada frase e acredita que está sendo seguido por espiões.' },
+                        { tipo: 'melancolico', desc: 'Nostálgico e melancólico, vive relembrando uma antiga glória perdida e suspira antes de responder.' },
+                        { tipo: 'ganancioso', desc: 'Ganancioso mas covarde; topa ajudar em qualquer coisa por algumas moedas, mas foge ao primeiro sinal de perigo.' },
+                        { tipo: 'curioso', desc: 'Curioso ao extremo, faz perguntas invasivas sobre os equipamentos e cicatrizes do grupo sem nenhum filtro.' },
+                        { tipo: 'sarcastico', desc: 'Cínico e sarcástico, responde tudo com ironia fina e parece entediado até diante de ameaças mortais.' }
+                    ];
+
+                    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+                    const escolhido = {
+                        nome: pick(nomes),
+                        raca: pick(racas),
+                        profissao: pick(profissoes),
+                        perfil: pick(perfis)
+                    };
+                    npcAtivo[jid] = escolhido;
+
+                    const npcTexto = `🧙‍♂️ *FICHA RÁPIDA DE NPC* 🧙‍♂️\n\n` +
+                                     `👤 *Nome:* ${escolhido.nome}\n` +
+                                     `🧬 *Raça:* ${escolhido.raca}\n` +
+                                     `⚒️ *Ocupação:* ${escolhido.profissao}\n` +
+                                     `🧠 *Personalidade:* _${escolhido.perfil.desc}_\n\n` +
+                                     `💬 _Use */falarnpc [sua fala]* para conversar com ${escolhido.nome}!_`;
+                    await sock.sendMessage(jid, { text: npcTexto }, { quoted: msg });
+                }
+
+                if (texto.startsWith('/falarnpc ')) {
+                    const npc = npcAtivo[jid];
+                    if (!npc) {
+                        return await sock.sendMessage(jid, { text: '❌ Nenhum NPC ativo na cena. Use */npc* primeiro!' }, { quoted: msg });
+                    }
+
+                    const fala = textoOriginal.slice(10).trim();
+                    const fLow = fala.toLowerCase();
+                    const ehPergunta = fala.includes('?') || /^(quem|onde|quando|como|por que|qual|sabe|viu)/.test(fLow);
+                    const ehDinheiro = /(ouro|moeda|pagar|comprar|vender|quanto|preço|preco|dinheiro)/.test(fLow);
+                    const ehAmeaca = /(matar|espada|atacar|ameaça|ameaca|sangue|bater|lutar|morrer)/.test(fLow);
+
+                    const respostas = {
+                        desconfiado: ehAmeaca ? '*recua um passo levando a mão à cintura* "Abaixe esse tom se quiser sair inteiro deste beco..."'
+                                   : ehDinheiro ? '*olha para os lados antes de sussurrar* "Mostre as moedas primeiro, depois eu digo o que tenho."'
+                                   : ehPergunta ? '*estreita os olhos e fala baixo* "Quem quer saber? Informação por aqui custa caro e atrai gente perigosa."'
+                                   : '*cruza os braços desconfiado* "Não sei quem vocês são, mas é melhor falarem rápido o que querem."',
+                        barulhento: ehAmeaca ? '*dá uma gargalhada alta batendo na própria barriga* "HAHAHA! Gostei da coragem! Vai encarar mesmo?!"'
+                                  : ehDinheiro ? '*abre um sorrisão largo* "Agora sim estamos falando a minha língua, meu amigo! Puxa uma cadeira!"'
+                                  : ehPergunta ? '*dá um tapão nas suas costas* "Boa pergunta! Mas antes de responder, me diz de onde vocês vieram!"'
+                                  : '*abre os braços animado* "Seja muito bem-vindo! Estava mesmo precisando de gente animada por aqui!"',
+                        frio: ehAmeaca ? '*ajeita a gola sem piscar* "Ameaças são ferramentas de quem não tem argumentos. Sugiro que reconsidere."'
+                            : ehDinheiro ? '*cruza os dedos sobre a mesa* "Tudo tem um valor exato. Diga sua oferta e avaliarei se vale meu tempo."'
+                            : ehPergunta ? '*observa você em silêncio por três segundos* "A resposta depende inteiramente do que vocês têm a oferecer em troca."'
+                            : '*faz um leve aceno com a cabeça* "Prossiga. Meu tempo é escasso, então seja objetivo."',
+                        paranoico: ehAmeaca ? '*arregala os olhos e olha pro teto* "Eu sabia! Vocês trabalham pra eles, não é?! Fiquem longe!"'
+                                 : ehDinheiro ? '*esconde a bolsa sob o casaco* "Fale baixo! Se ouvirem que estamos negociando, vão nos seguir até em casa!"'
+                                 : ehPergunta ? '*bate três vezes na madeira e sussurra* "Não pergunte isso em voz alta... as paredes têm ouvidos nesta cidade."'
+                                 : '*olha nervoso para a porta* "Shhh! Não fiquem parados muito tempo perto de mim, podem estar nos vigiando!"',
+                        melancolico: ehAmeaca ? '*solta um longo suspiro cansado* "Faça o que tiver que fazer... já vi coisas bem piores nos velhos tempos."'
+                                   : ehDinheiro ? '*olha para o vazio com tristeza* "Ouro não traz de volta o que perdi... mas ainda paga o pão de hoje."'
+                                   : ehPergunta ? '*abaixa o olhar nostálgico* "Antigamente eu saberia te responder com certeza... hoje tudo mudou demais."'
+                                   : '*dá um sorriso triste* "Faz tempo que ninguém para para conversar comigo desse jeito..."',
+                        ganancioso: ehAmeaca ? '*levanta as mãos tremendo* "C-calma! Não precisa de violência! Eu faço o que vocês quiserem, só não me machuquem!"'
+                                  : ehDinheiro ? '*os olhos brilham na hora* "Ouro?! Ah, para clientes generosos eu faço até o impossível! Quanto estamos falando?"'
+                                  : ehPergunta ? '*esfrega os dedos um no outro* "Olha, a minha memória anda meio fraca... mas umas 10 moedas de ouro refrescam ela rapidinho!"'
+                                  : '*sorri nervoso ajeitando as roupas* "Se houver lucro envolvido, podem contar comigo — desde que não seja perigoso!"',
+                        curioso: ehAmeaca ? '*inclina a cabeça fascinado* "Uau, que arma interessante! Onde você conseguiu essa lâmina? Ela já matou muita gente?"'
+                               : ehDinheiro ? '*aproxima o rosto tentando ver sua bolsa* "Deixa eu ver que tipo de moedas vocês usam! São cunhadas no reino vizinho?"'
+                               : ehPergunta ? '*ignora sua pergunta e aponta pra sua armadura* "Espera aí, como você conseguiu essa cicatriz? Foi um monstro?!"'
+                               : '*rodeia vocês observando cada detalhe* "Vocês são aventureiros, né? Dá pra ver pelas botas gastas! Qual foi a última missão?"',
+                        sarcastico: ehAmeaca ? '*revira os olhos bocejando* "Nossa, que medo... estou até tremendo. Vai ficar só ameaçando ou vai fazer alguma coisa?"'
+                                  : ehDinheiro ? '*dá um sorriso irônico* "Com essas migalhas aí vocês mal compram um copo d’água suja por aqui."'
+                                  : ehPergunta ? '*ergue uma sobrancelha* "Sério mesmo que você achou que eu ia responder isso de graça? Vocês são ótimos."'
+                                  : '*bate palmas bem devagar* "Brilhante. Mais um grupo de heróis achando que vai salvar o dia por aqui..."'
+                    };
+
+                    const falaNpc = respostas[npc.perfil.tipo];
+                    await sock.sendMessage(jid, { text: `🗣️ *${npc.nome} (${npc.profissao}):*\n${falaNpc}` }, { quoted: msg });
+                }
+
                     const racas = ['Humano', 'Elfo', 'Anão', 'Meio-Orc', 'Halfling', 'Tiefling', 'Gnomo', 'Meio-Elfo', 'Draconato'];
                     const profissoes = [
                         'Ferreiro veterano', 'Taverneiro fofoqueiro', 'Mercador de relíquias', 'Guarda da cidade',
