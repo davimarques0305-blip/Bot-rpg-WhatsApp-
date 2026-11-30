@@ -391,15 +391,19 @@ Regras:
                                 temperature: 0.8
                             });
 
-                            const req = https.request('https://openrouter.ai', {
+                            const req = https.request({
+                                hostname: 'openrouter.ai',
+                                path: '/api/v1/chat/completions',
                                 method: 'POST',
                                 headers: {
                                     'Content-Type': 'application/json',
+                                    'Content-Length': Buffer.byteLength(bodyData),
                                     'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`,
                                     'HTTP-Referer': 'https://onrender.com',
                                     'X-Title': 'Bot RPG WhatsApp'
                                 }
                             }, (res) => {
+
                                 let raw = '';
                                 res.on('data', chunk => raw += chunk);
                                 res.on('end', () => {
