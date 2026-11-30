@@ -2,7 +2,7 @@ const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLat
 const pino = require('pino');
 const express = require('express');
 
-const NUMERO_DO_BOT = '5511974309765';
+const NUMERO_DO_BOT = '551174309765';
 
 const app = express();
 app.get('/', (req, res) => res.send('Bot RPG Online!'));
