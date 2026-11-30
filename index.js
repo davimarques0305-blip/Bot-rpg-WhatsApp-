@@ -346,11 +346,71 @@ async function iniciarBot() {
                     await sock.sendMessage(jid, { text: npcTexto }, { quoted: msg });
                 }
 
-                if (texto.startsWith('/falarnpc ')) {
+                                if (texto.startsWith('/falarnpc ')) {
                     const npc = npcAtivo[jid];
                     if (!npc) {
                         return await sock.sendMessage(jid, { text: '❌ Nenhum NPC ativo na cena. Use */npc* primeiro!' }, { quoted: msg });
                     }
+
+                    const fala = textoOriginal.slice(10).trim();
+                    if (!fala) return;
+
+                    if (!process.env.OPENROUTER_API_KEY) {
+                        return await sock.sendMessage(jid, { text: '⚠️ Chave OPENROUTER_API_KEY não configurada no Render!' }, { quoted: msg });
+                    }
+
+                    if (!npc.historico) npc.historico = [];
+                    const quemFalou = msg.pushName || 'Aventureiro';
+
+                    const promptSistema = `Você está interpretando um NPC em uma mesa de RPG em português. Aja 100% como o personagem, sem sair do papel e sem dizer que é uma IA.
+Ficha do personagem:
+- Nome: ${npc.nome}
+- Raça: ${npc.raca}
+- Profissão: ${npc.profissao}
+- Personalidade: ${npc.perfil.desc}
+
+Regras:
+1. Aja e fale de acordo com sua profissão e visão de mundo, mas NÃO fique repetindo o nome da profissão o tempo todo — mostre isso pelas suas atitudes e vocabulário.
+2. Inclua breves ações físicas entre asteriscos (ex: *limpa o balcão*, *estreita os olhos*).
+3. Responda de forma envolvente em no máximo 2 ou 3 frases curtas (ideal para WhatsApp).`;
+
+                    const mensagensChat = [
+                        { role: 'system', content: promptSistema },
+                        ...npc.historico.slice(-6),
+                        { role: 'user', content: `${quemFalou} diz: "${fala}"` }
+                    ];
+
+                    try {
+                        const respApi = await fetch('https://openrouter.ai', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`
+                            },
+                            body: JSON.stringify({
+                                model: 'openrouter/free',
+                                messages: mensagensChat,
+                                max_tokens: 200,
+                                temperature: 0.8
+                            })
+                        });
+
+                        const dados = await respApi.json();
+                        const respostaIA = dados?.choices?.at(0)?.message?.content?.trim();
+
+                        if (!respostaIA) {
+                            return await sock.sendMessage(jid, { text: '❌ O NPC ficou em silêncio (erro na IA).' }, { quoted: msg });
+                        }
+
+                        npc.historico.push({ role: 'user', content: `${quemFalou} diz: "${fala}"` });
+                        npc.historico.push({ role: 'assistant', content: respostaIA });
+
+                        await sock.sendMessage(jid, { text: `🗣️ *${npc.nome}:*\n${respostaIA}` }, { quoted: msg });
+                    } catch (err) {
+                        await sock.sendMessage(jid, { text: '❌ Falha ao conectar com a mente do NPC.' }, { quoted: msg });
+                    }
+                }
+
 
                     const fala = textoOriginal.slice(10).trim();
                     const fLow = fala.toLowerCase();
