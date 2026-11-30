@@ -172,7 +172,7 @@ async function iniciarBot() {
                     iniciativasSalvas[jid] = resultados;
 
                     const lista = resultados.map((item, i) => (i + 1) + 'º *' + item.nome + ':* ' + item.valor).join('\n');
-                    await sock.sendMessage(jid, { text: `⚔️ *ORDEM DE INICIATIVA (1d20)* ⚔️\n\n${lista}` }, { quoted: msg });
+                    await sock.sendMessage(jid, { text: '⚔️ *ORDEM DE INICIATIVA (1d20)* ⚔️\n\n' + lista }, { quoted: msg });
                 }
 
                 if (texto.startsWith('/addiniciativa ')) {
