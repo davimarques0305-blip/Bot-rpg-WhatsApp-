@@ -8,7 +8,7 @@ let qrAtual = null;
 let statusBot = 'Aguardando QR Code...';
 
 // TROQUE PELO SEU NUMERO PESSOAL (MESTRE) PARA RECEBER OS /gm
-const NUMERO_DO_MESTRE = '5511941837274@s.whatsapp.net';
+const NUMERO_DO_MESTRE = '5511999999999@s.whatsapp.net';
 
 const iniciativasSalvas = {};
 const hpsSalvos = {};
@@ -147,6 +147,7 @@ async function iniciarBot() {
                                  `🧹 */limparstatus Davi A* - Remove condições do alvo\n\n` +
                                  `*🧙‍♂️ MESTRE & INTERPRETAÇÃO*\n` +
                                  `🎭 */npc* - Gera um NPC detalhado na hora\n` +
+                                 `🗣️ */falarnpc Oi!* - Conversa com o NPC criado\n` +
                                  `💬 */rp [Nome] Fala* - Formata fala de personagem`;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
@@ -303,8 +304,7 @@ async function iniciarBot() {
                     if (statusSalvos[jid]) delete statusSalvos[jid][nome];
                     await sock.sendMessage(jid, { text: `🧹 Condições de *${nome}* removidas!` }, { quoted: msg });
                 }
-
-                                if (texto === '/npc') {
+                if (texto === '/npc') {
                     const nomes = [
                         'Aldric', 'Lyra', 'Garrick', 'Mira', 'Thoren', 'Elena', 'Kael', 'Vespera', 'Bram', 'Isolde',
                         'Dorian', 'Selene', 'Roderick', 'Freya', 'Cassian', 'Nyx', 'Gideon', 'Astrid', 'Lucien', 'Rowena',
@@ -382,7 +382,7 @@ async function iniciarBot() {
                         ganancioso: ehAmeaca ? '*levanta as mãos tremendo* "C-calma! Não precisa de violência! Eu faço o que vocês quiserem, só não me machuquem!"'
                                   : ehDinheiro ? '*os olhos brilham na hora* "Ouro?! Ah, para clientes generosos eu faço até o impossível! Quanto estamos falando?"'
                                   : ehPergunta ? '*esfrega os dedos um no outro* "Olha, a minha memória anda meio fraca... mas umas 10 moedas de ouro refrescam ela rapidinho!"'
-                                  : '*sorri nervoso ajeitando as roupas* "Se houver lucro envolvido, podem contar comigo — desde que não seja perigoso!"',
+                                  : '*sorri nervoso ajeitando as roupas* "Se houver lucro envolvido, podem contar comigo — desde que não seja perigo!"',
                         curioso: ehAmeaca ? '*inclina a cabeça fascinado* "Uau, que arma interessante! Onde você conseguiu essa lâmina? Ela já matou muita gente?"'
                                : ehDinheiro ? '*aproxima o rosto tentando ver sua bolsa* "Deixa eu ver que tipo de moedas vocês usam! São cunhadas no reino vizinho?"'
                                : ehPergunta ? '*ignora sua pergunta e aponta pra sua armadura* "Espera aí, como você conseguiu essa cicatriz? Foi um monstro?!"'
@@ -395,34 +395,6 @@ async function iniciarBot() {
 
                     const falaNpc = respostas[npc.perfil.tipo];
                     await sock.sendMessage(jid, { text: `🗣️ *${npc.nome} (${npc.profissao}):*\n${falaNpc}` }, { quoted: msg });
-                }
-
-                    const racas = ['Humano', 'Elfo', 'Anão', 'Meio-Orc', 'Halfling', 'Tiefling', 'Gnomo', 'Meio-Elfo', 'Draconato'];
-                    const profissoes = [
-                        'Ferreiro veterano', 'Taverneiro fofoqueiro', 'Mercador de relíquias', 'Guarda da cidade',
-                        'Bardo aposentado', 'Alquimista excêntrico', 'Caçador de recompensas', 'Curandeiro de beco',
-                        'Cartógrafo viajante', 'Escriba da guilda', 'Contrabandista discreto', 'Coveiro filosófico'
-                    ];
-                    const personalidades = [
-                        'Extremamente desconfiado, fala baixo olhando por cima do ombro e nunca revela o que sabe de graça.',
-                        'Expansivo e barulhento, ri de qualquer desgraça e trata estranhos como velhos amigos de infância.',
-                        'Frio, calculista e excessivamente educado; mede cada palavra como se estivesse fechando um contrato.',
-                        'Paranoico e supersticioso, bate na madeira a cada frase e acredita que está sendo seguido por espiões.',
-                        'Nostálgico e melancólico, vive relembrando uma antiga glória perdida e suspira antes de responder.',
-                        'Ganancioso mas covarde; topa ajudar em qualquer coisa por algumas moedas, mas foge ao primeiro sinal de perigo.',
-                        'Curioso ao extremo, faz perguntas invasivas sobre os equipamentos e cicatrizes do grupo sem nenhum filtro.',
-                        'Cínico e sarcástico, responde tudo com ironia fina e parece entediado até diante de ameaças mortais.',
-                        'Protetor e leal aos locais, desconfia de aventureiros forasteiros mas defende os moradores com unhas e dentes.',
-                        'Distraído e avoado, perde o fio da conversa no meio da frase e vive mexendo em bugigangas nos bolsos.'
-                    ];
-
-                    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-                    const npcTexto = `🧙‍♂️ *FICHA RÁPIDA DE NPC* 🧙‍♂️\n\n` +
-                                     `👤 *Nome:* ${pick(nomes)}\n` +
-                                     `🧬 *Raça:* ${pick(racas)}\n` +
-                                     `⚒️ *Ocupação:* ${pick(profissoes)}\n` +
-                                     `🧠 *Personalidade:* _${pick(personalidades)}_`;
-                    await sock.sendMessage(jid, { text: npcTexto }, { quoted: msg });
                 }
 
                 if (texto.startsWith('/rp ')) {
@@ -442,16 +414,18 @@ async function iniciarBot() {
                     await sock.sendMessage(jid, { text: '🕵️ _Rolagem secreta enviada ao Mestre!_' }, { quoted: msg });
                 }
 
-if (texto.startsWith('/') && !texto.includes(' ')) {
-const res = calcularExpressaoDado(texto.slice(1));
-if (res) {
-if (res.erro) return await sock.sendMessage(jid, { text: res.erro }, { quoted: msg });
-await sock.sendMessage(jid, { text: `🎲 *Resultado:* ${res.total}\n📊 *Detalhes:* [${res.rolagens.join(', ')}]${res.extras}${res.avisoCritico}` }, { quoted: msg });
+                if (texto.startsWith('/') && !texto.includes(' ')) {
+                    const res = calcularExpressaoDado(texto.slice(1));
+                    if (res) {
+                        if (res.erro) return await sock.sendMessage(jid, { text: res.erro }, { quoted: msg });
+                        await sock.sendMessage(jid, { text: `🎲 *Resultado:* ${res.total}\n📊 *Detalhes:* [${res.rolagens.join(', ')}]${res.extras}${res.avisoCritico}` }, { quoted: msg });
+                    }
+                }
+            } catch (erro) {
+                console.log('Erro ignorado na mensagem:', erro.message);
+            }
+        }
+    });
 }
-} catch (erro) {
-console.log('Erro ignorado na mensagem:', erro.message);
-}
-}
-});
-}
+
 iniciarBot();
