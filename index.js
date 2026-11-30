@@ -2,6 +2,7 @@ const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLat
 const pino = require('pino');
 const express = require('express');
 const QRCode = require('qrcode');
+const https = require('https');
 
 const app = express();
 let qrAtual = null;
