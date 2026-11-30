@@ -382,26 +382,44 @@ Regras:
                         { role: 'user', content: `${quemFalou} diz: "${fala}"` }
                     ];
 
-                    try {
-                        const respApi = await fetch('https://openrouter.ai', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`
-                            },
-                            body: JSON.stringify({
+                                        try {
+                        const dados = await new Promise((resolve, reject) => {
+                            const bodyData = JSON.stringify({
                                 model: 'openrouter/free',
                                 messages: mensagensChat,
-                                max_tokens: 200,
+                                max_tokens: 250,
                                 temperature: 0.8
-                            })
+                            });
+
+                            const req = https.request('https://openrouter.ai', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`,
+                                    'HTTP-Referer': 'https://onrender.com',
+                                    'X-Title': 'Bot RPG WhatsApp'
+                                }
+                            }, (res) => {
+                                let raw = '';
+                                res.on('data', chunk => raw += chunk);
+                                res.on('end', () => {
+                                    try { resolve(JSON.parse(raw)); }
+                                    catch (e) { reject(new Error('Resposta inválida do OpenRouter')); }
+                                });
+                            });
+
+                            req.on('error', reject);
+                            req.write(bodyData);
+                            req.end();
                         });
 
-                        const dados = await respApi.json();
-                        const respostaIA = dados?.choices?.at(0)?.message?.content?.trim();
+                        if (dados.error) {
+                            return await sock.sendMessage(jid, { text: `⚠️ Erro OpenRouter: ${dados.error.message}` }, { quoted: msg });
+                        }
 
+                        const respostaIA = dados?.choices?.at(0)?.message?.content?.trim();
                         if (!respostaIA) {
-                            return await sock.sendMessage(jid, { text: '❌ O NPC ficou em silêncio (erro na IA).' }, { quoted: msg });
+                            return await sock.sendMessage(jid, { text: '❌ O NPC ficou em silêncio (resposta vazia).' }, { quoted: msg });
                         }
 
                         npc.historico.push({ role: 'user', content: `${quemFalou} diz: "${fala}"` });
@@ -409,8 +427,9 @@ Regras:
 
                         await sock.sendMessage(jid, { text: `🗣️ *${npc.nome}:*\n${respostaIA}` }, { quoted: msg });
                     } catch (err) {
-                        await sock.sendMessage(jid, { text: '❌ Falha ao conectar com a mente do NPC.' }, { quoted: msg });
+                        await sock.sendMessage(jid, { text: `❌ Falha na IA: ${err.message}` }, { quoted: msg });
                     }
+
                 }
 
                                 if (texto.startsWith('/setnpc ')) {
