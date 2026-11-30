@@ -355,7 +355,7 @@ async function iniciarBot() {
                     await sock.sendMessage(jid, { text: '🕵️ _Rolagem secreta enviada ao Mestre!_' }, { quoted: msg });
                 }
 
-if (texto.startsWith('/') && !texto.includes(' ')) {
+if (texto.startsWith('/') && !texto.includes('')) {
 const res = calcularExpressaoDado(texto.slice(1));
 if (res) {
 if (res.erro) return await sock.sendMessage(jid, { text: res.erro }, { quoted: msg });
