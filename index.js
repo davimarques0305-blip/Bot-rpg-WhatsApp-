@@ -283,7 +283,7 @@ async function iniciarBot() {
 
                     try {
                         const dados = await new Promise((resolve, reject) => {
-                            const bodyData = JSON.stringify({ model: 'openrouter/free', messages: mensagensChat, max_tokens: 250, temperature: 0.8 });
+                            const bodyData = JSON.stringify({ model: 'openrouter/free', messages: mensagensChat, max_tokens: 800, temperature: 0.8 });
                             const req = https.request({
                                 hostname: 'openrouter.ai',
                                 path: '/api/v1/chat/completions',
