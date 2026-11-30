@@ -1,11 +1,30 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const express = require('express');
-
-const NUMERO_DO_BOT = '551174309765';
+const QRCode = require('qrcode');
 
 const app = express();
-app.get('/', (req, res) => res.send('Bot RPG Online!'));
+let qrAtual = null;
+let statusBot = 'Aguardando QR Code...';
+
+app.get('/', async (req, res) => {
+    if (statusBot === 'Conectado!') {
+        return res.send('<h1 style="font-family:sans-serif;text-align:center;margin-top:50px;">✅ Bot de RPG Conectado!</h1>');
+    }
+    if (!qrAtual) {
+        return res.send('<meta http-equiv="refresh" content="3"><h2 style="font-family:sans-serif;text-align:center;margin-top:50px;">⏳ Gerando QR Code, aguarde...</h2>');
+    }
+    const img = await QRCode.toDataURL(qrAtual);
+    res.send(`
+        <meta http-equiv="refresh" content="15">
+        <div style="text-align:center;font-family:sans-serif;margin-top:30px;">
+            <h2>Escaneie no WhatsApp Business</h2>
+            <img src="${img}" style="width:300px;height:300px;" />
+            <p>A página atualiza sozinha a cada 15 segundos.</p>
+        </div>
+    `);
+});
+
 app.listen(process.env.PORT || 3000);
 
 async function iniciarBot() {
@@ -16,37 +35,30 @@ async function iniciarBot() {
         version,
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: Browsers.ubuntu('Chrome'),
-        printQRInTerminal: false
+        browser: Browsers.ubuntu('Chrome')
     });
-
-    if (!sock.authState.creds.registered) {
-        setTimeout(async () => {
-            try {
-                const code = await sock.requestPairingCode(NUMERO_DO_BOT);
-                console.log('\n====================================');
-                console.log('SEU CODIGO DE PAREAMENTO:', code);
-                console.log('====================================\n');
-            } catch (err) {
-                console.log('Erro ao pedir codigo:', err.message);
-            }
-        }, 4000);
-    }
 
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', (update) => {
-        const { connection, lastDisconnect } = update;
+        const { connection, lastDisconnect, qr } = update;
+        if (qr) {
+            qrAtual = qr;
+            statusBot = 'Aguardando leitura';
+        }
         if (connection === 'close') {
+            qrAtual = null;
             const reconectar = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
             if (reconectar) iniciarBot();
         } else if (connection === 'open') {
+            qrAtual = null;
+            statusBot = 'Conectado!';
             console.log('Bot de RPG conectado com sucesso!');
         }
     });
 
     sock.ev.on('messages.upsert', async ({ messages }) => {
-        const msg = messages;
+        const msg = messages.at(0);
         if (!msg || !msg.message || msg.key.fromMe) return;
 
         const jid = msg.key.remoteJid;
@@ -63,9 +75,9 @@ async function iniciarBot() {
 
         const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?$/);
         if (matchDado) {
-            const qtd = parseInt(matchDado || '1', 10);
-            const lados = parseInt(matchDado, 10);
-            const mod = parseInt(matchDado || '0', 10);
+            const qtd = parseInt(matchDado.at(1) || '1', 10);
+            const lados = parseInt(matchDado.at(2), 10);
+            const mod = parseInt(matchDado.at(3) || '0', 10);
 
             if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2) {
                 return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados de no máximo 1000 lados.' }, { quoted: msg });
