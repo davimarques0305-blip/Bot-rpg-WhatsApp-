@@ -404,7 +404,7 @@ Regras:
                                 res.on('data', chunk => raw += chunk);
                                 res.on('end', () => {
                                     try { resolve(JSON.parse(raw)); }
-                                    catch (e) { reject(new Error('Resposta inválida do OpenRouter')); }
+                                    catch (e) { reject(new Error(`Status ${res.statusCode}: ${raw.slice(0, 120)}`)); }
                                 });
                             });
 
