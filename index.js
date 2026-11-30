@@ -85,19 +85,23 @@ async function iniciarBot() {
                     const menu = `🎲 *MENU COMPLETO - BOT RPG* 🎲\n\n` +
                                  `📌 */menucompleto* - Mostra esta lista\n` +
                                  `🎲 */2d20+2* - Rola 2 dados de 20 lados e soma 2\n` +
-                                 `🎲 */d100* - Rola 1 dado de 100 lados\n` +
-                                 `🎲 */3d6-1* - Rola 3 dados de 6 lados e subtrai 1`;
+                                 `✖️ */2d20x3* - Rola 2 dados de 20 lados e multiplica por 3\n` +
+                                 `💥 */2d20+2x3* - Soma 2 e multiplica por 3\n` +
+                                 `🎲 */d100* - Rola 1 dado de 100 lados`;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
 
-                const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?$/);
+                // Aceita /2d20x3, /2d20*3, /2d20+2x3 ou /2d20x3+2
+                const matchDado = texto.match(/^\/(\d*)d(\d+)([+-]\d+)?(?:[x*](\d+))?([+-]\d+)?$/);
                 if (matchDado) {
                     const qtd = parseInt(matchDado.at(1) || '1', 10);
                     const lados = parseInt(matchDado.at(2), 10);
-                    const mod = parseInt(matchDado.at(3) || '0', 10);
+                    const modAntes = parseInt(matchDado.at(3) || '0', 10);
+                    const mult = parseInt(matchDado.at(4) || '1', 10);
+                    const modDepois = parseInt(matchDado.at(5) || '0', 10);
 
-                    if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2) {
-                        return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados de no máximo 1000 lados.' }, { quoted: msg });
+                    if (qtd > 50 || lados > 1000 || qtd < 1 || lados < 2 || mult > 100 || mult < 1) {
+                        return await sock.sendMessage(jid, { text: '❌ Limite: até 50 dados, 1000 lados e multiplicador até 100x.' }, { quoted: msg });
                     }
 
                     let rolagens = [];
@@ -108,9 +112,14 @@ async function iniciarBot() {
                         soma += valor;
                     }
 
-                    const total = soma + mod;
-                    const modTexto = mod !== 0 ? ` ${mod > 0 ? '+' + mod : mod}` : '';
-                    const resposta = `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${modTexto}`;
+                    const total = ((soma + modAntes) * mult) + modDepois;
+                    
+                    let detalheExtras = '';
+                    if (modAntes !== 0) detalheExtras += ` ${modAntes > 0 ? '+' + modAntes : modAntes}`;
+                    if (mult !== 1) detalheExtras += ` x${mult}`;
+                    if (modDepois !== 0) detalheExtras += ` ${modDepois > 0 ? '+' + modDepois : modDepois}`;
+
+                    const resposta = `🎲 *Resultado:* ${total}\n📊 *Detalhes:* [${rolagens.join(', ')}]${detalheExtras}`;
                     
                     await sock.sendMessage(jid, { text: resposta }, { quoted: msg });
                 }
