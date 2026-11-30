@@ -150,8 +150,8 @@ async function iniciarBot() {
                                   `🎭 */npc* - Gera um NPC detalhado na hora\n` +
                                  `✏️ */setnpc Profissão* - Altera ocupação (ou Nome | Profissão)\n` +
                                  `🗣️ */falarnpc Oi!* - Conversa com o NPC usando IA\n` +
-                                 `💬 */rp [Nome] Fala* - Formata fala de personagem`;
-                                 `🧠 */persnpc Texto* - Muda a personalidade do NPC
+                                 `💬 */rp [Nome] Fala* - Formata fala de personagem` +
+                                 `🧠 */persnpc Texto* - Muda a personalidade do NPC;
                     await sock.sendMessage(jid, { text: menu }, { quoted: msg });
                 }
 
