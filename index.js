@@ -411,8 +411,25 @@ Regras:
                     }
                 }
 
+                                if (texto.startsWith('/setnpc ')) {
+                    const npc = npcAtivo[jid];
+                    if (!npc) return await sock.sendMessage(jid, { text: '❌ Nenhum NPC ativo! Use */npc* primeiro.' }, { quoted: msg });
+                    const entrada = textoOriginal.slice(8).trim();
+                    if (!entrada) return await sock.sendMessage(jid, { text: '❌ Use: */setnpc Profissão* ou */setnpc Nome | Profissão*' }, { quoted: msg });
 
- 
+                    if (entrada.includes('|')) {
+                        const partes = entrada.split('|');
+                        npc.nome = partes.at(0).trim();
+                        npc.profissao = partes.at(1).trim();
+                    } else {
+                        npc.profissao = entrada;
+                    }
+                    npc.historico = [];
+
+                    await sock.sendMessage(jid, {
+                        text: `✏️ *NPC ATUALIZADO!* ✏️\n👤 *Nome:* ${npc.nome}\n🧬 *Raça:* ${npc.raca}\n⚒️ *Ocupação:* ${npc.profissao}\n🧠 *Personalidade:* _${npc.perfil.desc}_`
+                    }, { quoted: msg });
+                }
 
                 if (texto.startsWith('/rp ')) {
                     const conteudo = textoOriginal.slice(4).trim();
